@@ -202,7 +202,7 @@ class _DisplaySectionState extends State<DisplaySection> {
               child: Text(
                 widget.showEquals ? '= ${widget.result}' : widget.result,
                 style: TextStyle(
-                  color: Config.textSecondary,
+                  color: const Color.fromARGB(255, 222, 222, 231),
                   fontSize: resultFontSize,
                   fontWeight: FontWeight.w500,
                   letterSpacing: -0.5,

@@ -49,8 +49,8 @@ class CalculatorService {
           final leftExpr = opIndex > 0 ? expr.substring(0, opIndex) : '0';
           final leftVal = _evalToDouble(leftExpr);
           if (leftVal == null) return 'Error';
-          final replacement = '(${leftVal}*${number}/100)';
-          expr = leftExpr + op! + replacement + afterPercent;
+          final replacement = '($leftVal*$number/100)';
+          expr = leftExpr + (op ?? '') + replacement + afterPercent;
         } else {
           // default: replace 'number%' with '(number/100)'
           final replacement = '(${number}/100)';
