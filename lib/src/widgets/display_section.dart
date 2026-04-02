@@ -10,6 +10,7 @@ class DisplaySection extends StatefulWidget {
     this.showEquals = false,
     this.history = const [],
     this.displayHeight = 220,
+    this.onEdit,
   });
 
   final String expression;
@@ -17,6 +18,7 @@ class DisplaySection extends StatefulWidget {
   final bool showEquals;
   final List<String> history;
   final double displayHeight;
+  final void Function(String)? onEdit;
 
   @override
   State<DisplaySection> createState() => _DisplaySectionState();
@@ -106,7 +108,9 @@ class _DisplaySectionState extends State<DisplaySection> {
           );
         } catch (_) {
           if (_resultController.hasClients) {
-            _resultController.jumpTo(_resultController.position.maxScrollExtent);
+            _resultController.jumpTo(
+              _resultController.position.maxScrollExtent,
+            );
           }
         }
       });
@@ -163,35 +167,70 @@ class _DisplaySectionState extends State<DisplaySection> {
             if (widget.history.isNotEmpty && widget.expression.isEmpty)
               const SizedBox(height: 6)
             else
-              SingleChildScrollView(
-                controller: _exprController,
-                scrollDirection: Axis.horizontal,
-                physics: const ClampingScrollPhysics(),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.expression,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: Config.textPrimary,
-                        fontSize: expressionFontSize,
-                        fontWeight: FontWeight.w300,
-                        height: 1,
-                        letterSpacing: -1.8,
-                      ),
-                    ),
-                    if (widget.expression.isNotEmpty)
+              GestureDetector(
+                onTap: widget.onEdit == null
+                    ? null
+                    : () async {
+                        final ctrl = TextEditingController(
+                          text: widget.expression,
+                        );
+                        final result = await showDialog<String?>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Edit expression'),
+                            content: TextField(
+                              controller: ctrl,
+                              autofocus: true,
+                              decoration: const InputDecoration(
+                                hintText: 'Expression',
+                              ),
+                              keyboardType: TextInputType.text,
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('Cancel'),
+                              ),
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(ctx).pop(ctrl.text),
+                                child: const Text('Done'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (result != null) widget.onEdit?.call(result);
+                      },
+                child: SingleChildScrollView(
+                  controller: _exprController,
+                  scrollDirection: Axis.horizontal,
+                  physics: const ClampingScrollPhysics(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        '|',
+                        widget.expression,
+                        textAlign: TextAlign.right,
                         style: TextStyle(
-                          color: Config.accent,
+                          color: Config.textPrimary,
                           fontSize: expressionFontSize,
-                          fontWeight: FontWeight.w200,
+                          fontWeight: FontWeight.w300,
                           height: 1,
+                          letterSpacing: -1.8,
                         ),
                       ),
-                  ],
+                      if (widget.expression.isNotEmpty)
+                        Text(
+                          '|',
+                          style: TextStyle(
+                            color: Config.accent,
+                            fontSize: expressionFontSize,
+                            fontWeight: FontWeight.w200,
+                            height: 1,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             const SizedBox(height: 8),

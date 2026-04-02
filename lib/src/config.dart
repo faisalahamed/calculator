@@ -42,7 +42,7 @@ class Config {
       CalcKeySpec(label: '+', textColor: accentSoft),
     ],
     [
-      CalcKeySpec(icon: Icons.copy_rounded, iconColor: accentSoft),
+      CalcKeySpec(icon: Icons.history, iconColor: accentSoft),
       CalcKeySpec(label: '0'),
       CalcKeySpec(label: '.'),
       CalcKeySpec(label: '=', textColor: Colors.white, isAccent: true),

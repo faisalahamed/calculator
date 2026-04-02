@@ -6,6 +6,7 @@ import 'src/models/calc_key_spec.dart';
 import 'src/widgets/display_section.dart';
 import 'src/widgets/keypad.dart';
 import 'src/widgets/decorations.dart';
+import 'src/widgets/history_page.dart';
 import 'src/services/calculator_service.dart';
 
 Future<void> main() async {
@@ -105,7 +106,7 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           }
           // If expression already has a full binary operation (a op b),
           // evaluate it and push to history, then start next operation using result.
-            if (_expression.isNotEmpty &&
+          if (_expression.isNotEmpty &&
               !'+−×÷'.contains(_expression[_expression.length - 1])) {
             if (_expression.contains('+') ||
                 _expression.contains('−') ||
@@ -115,7 +116,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
               final res = CalculatorService.evaluate(_expression);
               // update result for intermediate calculation but do NOT add to history
               _result = res;
-              _expression += spec.label!; // keep original inputs, just add new operator
+              _expression +=
+                  spec.label!; // keep original inputs, just add new operator
               _showEquals = false;
               if (spec.label == '%') {
                 final live = CalculatorService.evaluate(_expression);
@@ -131,7 +133,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             }
           } else if (_expression.isNotEmpty) {
             // replace trailing operator
-            _expression = _expression.substring(0, _expression.length - 1) + spec.label!;
+            _expression =
+                _expression.substring(0, _expression.length - 1) + spec.label!;
             if (_expression.endsWith('%')) {
               _result = CalculatorService.evaluate(_expression);
             }
@@ -156,8 +159,12 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
             _result = '0';
           }
         }
-      } else if (spec.icon == Icons.copy_rounded) {
-        Clipboard.setData(ClipboardData(text: _result));
+      } else if (spec.icon == Icons.history) {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => HistoryPage(history: List.from(_history)),
+          ),
+        );
       }
     });
   }
@@ -210,6 +217,26 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                             showEquals: _showEquals,
                             history: _history,
                             displayHeight: displayHeight,
+                            onEdit: (val) {
+                              setState(() {
+                                _expression = val;
+                                _showEquals = false;
+                                _justCalculated = false;
+                                if (_expression.isNotEmpty &&
+                                    !'+−×÷'.contains(
+                                      _expression[_expression.length - 1],
+                                    )) {
+                                  _result = CalculatorService.evaluate(
+                                    _expression,
+                                  );
+                                } else if (!_expression.contains('+') &&
+                                    !_expression.contains('−') &&
+                                    !_expression.contains('×') &&
+                                    !_expression.contains('÷')) {
+                                  _result = '0';
+                                }
+                              });
+                            },
                           ),
                         ),
                         SizedBox(
