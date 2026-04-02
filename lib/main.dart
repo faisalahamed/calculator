@@ -48,6 +48,9 @@ class CalculatorScreen extends StatefulWidget {
 class _CalculatorScreenState extends State<CalculatorScreen> {
   String _expression = '';
   String _result = '0';
+  bool _showEquals = false;
+  List<String> _history = [];
+  bool _justCalculated = false;
 
   void _onKeyPressed(CalcKeySpec spec) {
     setState(() {
@@ -55,22 +58,103 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
         if (spec.label == 'C') {
           _expression = '';
           _result = '0';
+          _showEquals = false;
         } else if (spec.label == '=') {
-          _result = CalculatorService.evaluate(_expression);
-        } else if ('0123456789.'.contains(spec.label!)) {
-          _expression += spec.label!;
-        } else if ('+−×÷%'.contains(spec.label!)) {
           if (_expression.isNotEmpty &&
-              !'+−×÷%'.contains(_expression[_expression.length - 1])) {
+              !'+−×÷'.contains(_expression[_expression.length - 1])) {
+            final res = CalculatorService.evaluate(_expression);
+            _history = List.from(_history)..add('$_expression = $res');
+            _expression = '';
+            _result = res;
+            _showEquals = false;
+            _justCalculated = true;
+          }
+        } else if ('0123456789.'.contains(spec.label!)) {
+          // If the previous action was a completed calculation and the user
+          // starts typing a number, start a fresh expression using that digit.
+          if (_justCalculated) {
+            _expression = spec.label!;
+            _justCalculated = false;
+            _showEquals = false;
+            _result = '0';
+          } else {
             _expression += spec.label!;
+            _showEquals = false;
+          }
+          // live-evaluate when there's at least one operator (including %)
+          // and the expression doesn't end with a binary operator (+−×÷)
+          if (_expression.isNotEmpty &&
+              !'+−×÷'.contains(_expression[_expression.length - 1]) &&
+              (_expression.contains('+') ||
+                  _expression.contains('−') ||
+                  _expression.contains('×') ||
+                  _expression.contains('÷') ||
+                  _expression.contains('%'))) {
+            final live = CalculatorService.evaluate(_expression);
+            _result = live;
+          }
+        } else if ('+−×÷%'.contains(spec.label!)) {
+          // If user just pressed '=' and now pressed an operator, start a new
+          // expression from the last result (e.g. "15" then user presses '+',
+          // expression becomes "15+").
+          if (_justCalculated && _result != 'Error') {
+            _expression = _result + spec.label!;
+            _justCalculated = false;
+            _showEquals = false;
+            return;
+          }
+          // If expression already has a full binary operation (a op b),
+          // evaluate it and push to history, then start next operation using result.
+            if (_expression.isNotEmpty &&
+              !'+−×÷'.contains(_expression[_expression.length - 1])) {
+            if (_expression.contains('+') ||
+                _expression.contains('−') ||
+                _expression.contains('×') ||
+                _expression.contains('÷')) {
+              // evaluate intermediate and keep the full input (append operator)
+              final res = CalculatorService.evaluate(_expression);
+              // update result for intermediate calculation but do NOT add to history
+              _result = res;
+              _expression += spec.label!; // keep original inputs, just add new operator
+              _showEquals = false;
+              if (spec.label == '%') {
+                final live = CalculatorService.evaluate(_expression);
+                _result = live;
+              }
+            } else {
+              _expression += spec.label!;
+              _showEquals = false;
+              if (spec.label == '%') {
+                final live = CalculatorService.evaluate(_expression);
+                _result = live;
+              }
+            }
           } else if (_expression.isNotEmpty) {
-            _expression =
-                _expression.substring(0, _expression.length - 1) + spec.label!;
+            // replace trailing operator
+            _expression = _expression.substring(0, _expression.length - 1) + spec.label!;
+            if (_expression.endsWith('%')) {
+              _result = CalculatorService.evaluate(_expression);
+            }
           }
         }
       } else if (spec.icon == Icons.backspace_outlined) {
         if (_expression.isNotEmpty) {
           _expression = _expression.substring(0, _expression.length - 1);
+          _showEquals = false;
+          if (_expression.isNotEmpty &&
+              !'+−×÷'.contains(_expression[_expression.length - 1]) &&
+              (_expression.contains('+') ||
+                  _expression.contains('−') ||
+                  _expression.contains('×') ||
+                  _expression.contains('÷') ||
+                  _expression.contains('%'))) {
+            _result = CalculatorService.evaluate(_expression);
+          } else if (!_expression.contains('+') &&
+              !_expression.contains('−') &&
+              !_expression.contains('×') &&
+              !_expression.contains('÷')) {
+            _result = '0';
+          }
         }
       } else if (spec.icon == Icons.copy_rounded) {
         Clipboard.setData(ClipboardData(text: _result));
@@ -123,6 +207,9 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                           child: DisplaySection(
                             expression: _expression,
                             result: _result,
+                            showEquals: _showEquals,
+                            history: _history,
+                            displayHeight: displayHeight,
                           ),
                         ),
                         SizedBox(
