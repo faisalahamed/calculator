@@ -1,121 +1,152 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'src/config.dart';
+import 'src/models/calc_key_spec.dart';
+import 'src/widgets/display_section.dart';
+import 'src/widgets/keypad.dart';
+import 'src/widgets/decorations.dart';
+import 'src/services/calculator_service.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
+  runApp(const CalculatorApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class CalculatorApp extends StatelessWidget {
+  const CalculatorApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      debugShowCheckedModeBanner: false,
+      title: 'Calculator',
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
+        scaffoldBackgroundColor: Config.background,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const CalculatorScreen(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
+// Backwards-compat shim for tests that expect `MyApp`.
+class MyApp extends CalculatorApp {
+  const MyApp({super.key});
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class CalculatorScreen extends StatefulWidget {
+  const CalculatorScreen({super.key});
 
-  void _incrementCounter() {
+  static const List<List<CalcKeySpec>> rows = Config.rows;
+
+  @override
+  State<CalculatorScreen> createState() => _CalculatorScreenState();
+}
+
+class _CalculatorScreenState extends State<CalculatorScreen> {
+  String _expression = '';
+  String _result = '0';
+
+  void _onKeyPressed(CalcKeySpec spec) {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      if (spec.label != null) {
+        if (spec.label == 'C') {
+          _expression = '';
+          _result = '0';
+        } else if (spec.label == '=') {
+          _result = CalculatorService.evaluate(_expression);
+        } else if ('0123456789.'.contains(spec.label!)) {
+          _expression += spec.label!;
+        } else if ('+−×÷%'.contains(spec.label!)) {
+          if (_expression.isNotEmpty &&
+              !'+−×÷%'.contains(_expression[_expression.length - 1])) {
+            _expression += spec.label!;
+          } else if (_expression.isNotEmpty) {
+            _expression =
+                _expression.substring(0, _expression.length - 1) + spec.label!;
+          }
+        }
+      } else if (spec.icon == Icons.backspace_outlined) {
+        if (_expression.isNotEmpty) {
+          _expression = _expression.substring(0, _expression.length - 1);
+        }
+      } else if (spec.icon == Icons.copy_rounded) {
+        Clipboard.setData(ClipboardData(text: _result));
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final screenWidth = MediaQuery.of(context).size.width;
+    final horizontalPadding = screenWidth > 500 ? 26.0 : 18.0;
+
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF020202), Color(0xFF080808), Color(0xFF020202)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: Stack(
           children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+            const Positioned(right: -70, top: 140, child: AmbientGlow()),
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final orientation = MediaQuery.of(context).orientation;
+                  final isLandscape = orientation == Orientation.landscape;
+                  final isCompact = constraints.maxHeight < 760 || isLandscape;
+                  final displayFraction = isLandscape
+                      ? 0.18
+                      : (isCompact ? 0.25 : 0.31);
+                  final displayHeight = constraints.maxHeight * displayFraction;
+
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPadding,
+                      isCompact ? 10 : 20,
+                      horizontalPadding,
+                      10,
+                    ),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: isLandscape ? 4 : (isCompact ? 8 : 24),
+                        ),
+                        SizedBox(
+                          height: displayHeight,
+                          child: DisplaySection(
+                            expression: _expression,
+                            result: _result,
+                          ),
+                        ),
+                        SizedBox(
+                          height: isLandscape ? 12 : (isCompact ? 18 : 32),
+                        ),
+                        Expanded(
+                          child: Keypad(
+                            rows: CalculatorScreen.rows,
+                            compact: isCompact,
+                            onKeyPressed: _onKeyPressed,
+                          ),
+                        ),
+                        SizedBox(height: isLandscape ? 8 : 12),
+                        HomeIndicator(height: isLandscape ? 3 : 5),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
       ),
     );
   }
